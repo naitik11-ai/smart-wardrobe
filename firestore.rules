@@ -1,0 +1,121 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: /users/{uid}
+    // Document ID: {uid}
+    // Fields:
+    //   - uid: string (required)
+    //   - displayName: string (optional)
+    //   - email: string (required)
+    //   - photoURL: string (optional)
+    //   - preferences: map (optional)
+    //   - createdAt: timestamp (optional)
+    //
+    // Collection: /users/{uid}/wardrobe/{itemId}
+    // Document ID: {itemId}
+    // Fields:
+    //   - id: string (optional)
+    //   - ownerUid: string (required)
+    //   - imageUrl: string (required)
+    //   - name: string (optional)
+    //   - category: string (required, enum: top, bottom, outerwear, shoes, accessory)
+    //   - color: string (optional)
+    //   - season: string (optional)
+    //   - occasion: string (optional)
+    //   - material: string (optional)
+    //   - brand: string (optional)
+    //   - purchaseDate: string (optional, YYYY-MM-DD)
+    //   - tags: list (optional)
+    //   - createdAt: timestamp (optional)
+    //
+    // Collection: /users/{uid}/outfits/{outfitId}
+    // Document ID: {outfitId}
+    // Fields:
+    //   - id: string (optional)
+    //   - ownerUid: string (required)
+    //   - date: string (required, YYYY-MM-DD)
+    //   - items: list (required, WardrobeItem IDs)
+    //   - reasoning: string (optional)
+    //   - weather: map (optional)
+    //   - occasion: string (optional)
+    //   - status: string (optional, enum: suggested, worn, skipped)
+    //   - createdAt: timestamp (optional)
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.uid is string &&
+             data.uid.size() < 100 &&
+             data.email is string &&
+             (data.email == "" || data.email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$")) &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() < 100)) &&
+             (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() < 1000)) &&
+             (!('preferences' in data) || (data.preferences is map));
+    }
+
+    function isValidWardrobeItem(data) {
+      return data.keys().hasAll(['ownerUid', 'imageUrl', 'category']) &&
+             data.ownerUid == request.auth.uid &&
+             data.imageUrl is string &&
+             data.imageUrl.size() < 1048576 && // Support base64 images up to 1MB (Firestore limit)
+             data.category in ['top', 'bottom', 'outerwear', 'shoes', 'accessory'] &&
+             (!('name' in data) || (data.name is string && data.name.size() < 200)) &&
+             (!('material' in data) || (data.material is string && data.material.size() < 500)) &&
+             (!('brand' in data) || (data.brand is string && data.brand.size() < 500)) &&
+             (!('purchaseDate' in data) || data.purchaseDate == "" || (data.purchaseDate is string && data.purchaseDate.matches("^\\d{4}-\\d{2}-\\d{2}$"))) &&
+             (!('color' in data) || (data.color is string && data.color.size() < 200)) &&
+             (!('season' in data) || (data.season is string && data.season.size() < 200)) &&
+             (!('occasion' in data) || (data.occasion is string && data.occasion.size() < 200)) &&
+             (!('tags' in data) || (data.tags is list && data.tags.size() <= 50)) &&
+             (!('createdAt' in data) || data.createdAt is timestamp);
+    }
+
+    function isValidOutfit(data) {
+      return data.keys().hasAll(['ownerUid', 'date', 'items']) &&
+             data.ownerUid == request.auth.uid &&
+             data.date is string &&
+             data.items is list &&
+             data.items.size() <= 10 &&
+             (!('reasoning' in data) || (data.reasoning is string && data.reasoning.size() < 5000)) &&
+             (!('occasion' in data) || (data.occasion is string && data.occasion.size() < 100)) &&
+             (!('status' in data) || (data.status in ['suggested', 'worn', 'skipped']));
+    }
+
+    // User Profile Rules
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidUser(request.resource.data);
+      allow update: if isOwner(uid) && isValidUser(request.resource.data);
+      
+      // Wardrobe Items Rules
+      match /wardrobe/{itemId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidWardrobeItem(request.resource.data);
+        allow update: if isOwner(uid) && isValidWardrobeItem(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+
+      // Outfit Suggestions Rules
+      match /outfits/{outfitId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidOutfit(request.resource.data);
+        allow update: if isOwner(uid) && isValidOutfit(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+    }
+  }
+}

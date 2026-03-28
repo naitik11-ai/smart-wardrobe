@@ -1,0 +1,67 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User profile information and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The unique ID of the user." },
+        "displayName": { "type": "string", "description": "The user's display name." },
+        "email": { "type": "string", "format": "email", "description": "The user's email address." },
+        "photoURL": { "type": "string", "description": "The user's profile photo URL." },
+        "preferences": {
+          "type": "object",
+          "properties": {
+            "style": { "type": "string", "description": "Preferred style (e.g., casual, formal)." },
+            "location": { "type": "string", "description": "User location for weather data." }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the profile was created." }
+      },
+      "required": ["uid", "email"]
+    },
+    "WardrobeItem": {
+      "title": "Wardrobe Item",
+      "description": "A single piece of clothing in the digital wardrobe.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique ID of the item." },
+        "ownerUid": { "type": "string", "description": "The UID of the user who owns this item." },
+        "imageUrl": { "type": "string", "description": "URL of the clothing image." },
+        "name": { "type": "string", "description": "Optional name or description for the item." },
+        "category": { "type": "string", "enum": ["top", "bottom", "outerwear", "shoes", "accessory"], "description": "Category of the item." },
+        "color": { "type": "string", "description": "Primary color of the item." },
+        "season": { "type": "string", "enum": ["spring", "summer", "fall", "winter", "all"], "description": "Best season for this item." },
+        "occasion": { "type": "string", "enum": ["casual", "formal", "sport", "business", "party"], "description": "Best occasion for this item." },
+        "material": { "type": "string", "description": "Material of the item (e.g., cotton, wool)." },
+        "brand": { "type": "string", "description": "Brand of the item." },
+        "purchaseDate": { "type": "string", "format": "date", "description": "Date when the item was purchased." },
+        "tags": { "type": "array", "items": { "type": "string" }, "description": "Additional tags for filtering." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the item was added." }
+      },
+      "required": ["ownerUid", "imageUrl", "category"]
+    },
+    "OutfitSuggestion": {
+      "title": "Outfit Suggestion",
+      "description": "A recommended combination of clothing items.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique ID of the suggestion." },
+        "ownerUid": { "type": "string", "description": "The UID of the user." },
+        "date": { "type": "string", "format": "date", "description": "The date for which this outfit is suggested." },
+        "items": { "type": "array", "items": { "type": "string" }, "description": "List of WardrobeItem IDs in this outfit." },
+        "reasoning": { "type": "string", "description": "AI's reasoning for this suggestion." },
+        "weather": { "type": "object", "description": "Weather context at the time of suggestion." },
+        "occasion": { "type": "string", "description": "The occasion for this suggestion." },
+        "status": { "type": "string", "enum": ["suggested", "worn", "skipped"], "description": "User's action on this suggestion." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the suggestion was generated." }
+      },
+      "required": ["ownerUid", "date", "items"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": "User", "description": "User profile documents." },
+    "/users/{uid}/wardrobe/{itemId}": { "schema": "WardrobeItem", "description": "User's clothing items." },
+    "/users/{uid}/outfits/{outfitId}": { "schema": "OutfitSuggestion", "description": "User's outfit suggestions and history." }
+  }
+}

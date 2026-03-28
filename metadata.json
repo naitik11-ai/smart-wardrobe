@@ -1,0 +1,8 @@
+{
+  "name": "SmartWardrobe AI",
+  "description": "A smart digital wardrobe assistant that organizes your clothes and provides AI-powered outfit recommendations based on weather, occasion, and style.",
+  "requestFramePermissions": [
+    "camera",
+    "geolocation"
+  ]
+}
